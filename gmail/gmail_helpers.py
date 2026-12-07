@@ -466,6 +466,11 @@ def _normalize_email(address: str) -> str:
     return f"{local}@{domain}"
 
 
+def _clean_gmail_snippet(snippet: Optional[str]) -> str:
+    """Return Gmail's HTML-escaped snippet as one line of plain text."""
+    return " ".join(html.unescape(snippet or "").split())
+
+
 def _new_attachment_id() -> str:
     """Return a random attachment id in the shape Gmail web uses (``f_...``)."""
     return f"f_{secrets.token_hex(5)}"
@@ -1867,6 +1872,16 @@ async def _get_send_as_identity_and_signature(
         signature_html = selected_entry.get("signature", "") or ""
 
     return sender_email, display_name, signature_html
+
+
+async def _send_as_display_name(service: Any, sender_email: str) -> str:
+    """Return the Send-As displayName of ``sender_email``, or "" if unlisted or unreadable."""
+    try:
+        entries = await _get_send_as_entries(service)
+    except ToolExecutionError:
+        return ""
+    entry = _find_send_as_entry(entries, sender_email)
+    return ((entry or {}).get("displayName") or "").strip()
 
 
 async def modify_gmail_thread_labels(
