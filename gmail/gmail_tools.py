@@ -30,6 +30,7 @@ from pydantic import Field
 from pydantic.json_schema import SkipJsonSchema
 
 from auth.oauth_config import is_stateless_mode
+from auth.permissions import is_action_denied
 from auth.service_decorator import require_google_service
 from core.attachment_storage import (
     get_attachment_storage,
@@ -4976,6 +4977,10 @@ async def manage_gmail_draft(
         str: For 'list', one block per draft and a next page token when more
         remain. For 'send' and 'delete', a summary and one line per draft.
     """
+    if is_action_denied("gmail", action):
+        raise UserInputError(
+            f"The '{action}' action is not allowed under the current permission level."
+        )
     if action == "list":
         if draft_ids:
             raise UserInputError("'draft_ids' is not used by action='list'.")

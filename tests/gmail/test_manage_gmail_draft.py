@@ -129,6 +129,9 @@ async def test_draft_gmail_message_updates_the_given_draft():
     service = Mock()
     drafts = service.users().drafts()
     drafts.update().execute = Mock(return_value={"id": "d1"})
+    service.users().settings().sendAs().list().execute = Mock(
+        return_value={"sendAs": []}
+    )
 
     out = await _unwrap(draft_gmail_message)(
         service,
@@ -154,3 +157,53 @@ async def test_draft_gmail_message_rejects_draft_id_with_forward():
         await _unwrap(draft_gmail_message)(
             Mock(), EMAIL, forward_message_id="m1", draft_id="d1"
         )
+
+
+@pytest.fixture
+def _permissions():
+    from auth.permissions import set_permissions
+
+    yield set_permissions
+    set_permissions(None)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("level", ["drafts", "organize+drafts"])
+async def test_send_is_denied_below_the_send_level(_permissions, level):
+    _permissions({"gmail": level})
+    service = Mock()
+
+    with pytest.raises(UserInputError, match="not allowed"):
+        await _unwrap(manage_gmail_draft)(
+            service, EMAIL, action="send", draft_ids=["d1"]
+        )
+
+    service.users().drafts().send.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_delete_is_allowed_at_the_drafts_level(_permissions):
+    _permissions({"gmail": "drafts"})
+    service = Mock()
+    service.users().drafts().delete().execute = Mock(return_value=None)
+
+    out = await _unwrap(manage_gmail_draft)(
+        service, EMAIL, action="delete", draft_ids=["d1"]
+    )
+
+    assert "d1" in out
+
+
+@pytest.mark.asyncio
+async def test_send_is_allowed_at_the_send_level(_permissions):
+    _permissions({"gmail": "send"})
+    service = Mock()
+    service.users().drafts().send().execute = Mock(
+        return_value={"id": "m9", "threadId": "t9"}
+    )
+
+    out = await _unwrap(manage_gmail_draft)(
+        service, EMAIL, action="send", draft_ids=["d1"]
+    )
+
+    assert "d1" in out

@@ -154,6 +154,13 @@ SERVICE_PERMISSION_LEVELS: Dict[str, List[Tuple[str, List[str]]]] = {
 # Maps service -> level -> frozenset of denied action names.
 # Levels not listed here (or services without entries) deny nothing.
 SERVICE_DENIED_ACTIONS: Dict[str, Dict[str, FrozenSet[str]]] = {
+    # gmail.compose authorizes drafts.send, so without this a drafts-only
+    # server could send mail through manage_gmail_draft.
+    "gmail": {
+        "readonly": frozenset({"send"}),
+        "organize": frozenset({"send"}),
+        "drafts": frozenset({"send"}),
+    },
     "tasks": {
         "manage": frozenset({"delete", "clear_completed"}),
     },
